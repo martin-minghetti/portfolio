@@ -20,7 +20,7 @@ The important word is "message". When a customer writes "Any Neapolitan? Send me
 
 ## The trace: one message, several steps
 
-The full record of a message, with all its steps, is called a **trace**. Each step inside the trace, whether it is a call to the model or a tool, is a **span**. Anthropic defines it like this in its documentation: "A trace is the full record of one request through your system. A span is one step in a trace, such as a model request or a tool use."
+The full record of a message, with all its steps, is called a **trace**. Each step inside the trace, whether it is a call to the model or a tool, is a **span**. Anthropic defines it like this in [its documentation](https://platform.claude.com/docs/en/manage-claude/opentelemetry): "A trace is the full record of one request through your system. A span is one step in a trace, such as a model request or a tool use."
 
 This is the trace of the message that was slow:
 
@@ -56,7 +56,7 @@ This is the trace of the message that was slow:
 
 The customer waited 9 seconds, and the model used less than 4. The rest was the stock system. Without the trace, the log would say "9 seconds" and the model would get the blame. With the trace, you can see that what needs fixing is the stock query.
 
-Google explains it well in the documentation of its kit for building agents: metrics tell you how long something took, logs tell you what happened, and traces "connect these events, showing you exactly where the time was spent".
+Google explains it well in [the documentation of its kit for building agents](https://adk.dev/observability/traces/): metrics tell you how long something took, logs tell you what happened, and traces "connect these events, showing you exactly where the time was spent".
 
 ## How long it takes: the average misleads
 
@@ -75,7 +75,7 @@ That is why **percentiles** are used: the value that leaves a certain percentage
 - **The p95:** 95% of the messages take less than that. Here, 9.4 seconds. The slowest 5% take that long or longer.
 - **The p99, or the maximum:** to see the 41-second customer. With 20 messages the p99 is the maximum; with thousands, they are different things.
 
-It isn't a new idea. Google covers it in its book on how it runs its services (the SRE book, for site reliability engineering), in the chapter on monitoring: "If you run a web service with an average latency of 100 ms at 1,000 requests per second, 1% of requests might easily take 5 seconds."
+It isn't a new idea. Google covers it in its book on how it runs its services (the SRE book, for site reliability engineering), in [the chapter on monitoring](https://sre.google/sre-book/monitoring-distributed-systems/): "If you run a web service with an average latency of 100 ms at 1,000 requests per second, 1% of requests might easily take 5 seconds."
 
 ### In an agent, the rare becomes common
 
@@ -90,7 +90,7 @@ The same chapter has another line that fits agents perfectly: when a page depend
 
 The math assumes that each call is slow or not independently of the others. In this post's example, a full order at La Esquina is three customer messages and six calls: with that, one in four orders has at least one call in the slowest 5%. That is why time is measured per customer message, not per call.
 
-One more thing, if the assistant answers piece by piece as the model writes (streaming): there, the **time to the first word** also matters, which is how long the customer waits before seeing anything. OpenAI explains why: the tokens the model reads add little latency, and generating the answer takes much longer, "as tokens are generated one at a time". What the model reads weighs little; what it writes, a lot.
+One more thing, if the assistant answers piece by piece as the model writes (streaming): there, the **time to the first word** also matters, which is how long the customer waits before seeing anything. [OpenAI explains why](https://developers.openai.com/api/docs/guides/production-best-practices): the tokens the model reads add little latency, and generating the answer takes much longer, "as tokens are generated one at a time". What the model reads weighs little; what it writes, a lot.
 
 ## What it costs: per order, not per call
 
@@ -105,17 +105,17 @@ Cost works the same way as time: it depends on what you count. An example day at
 
 The day costs USD 3.01, about USD 90 a month. The same bill gives 0.006 or 0.05 dollars depending on what you divide it by. The owner cares about the last one: how much each order costs, also counting the chats that don't buy. It is eight times more than a call.
 
-OpenAI says it in its agents guide: "Compare the cost of completing the same task at the quality and latency your application needs." A cache that hits often doesn't tell you how much it costs to finish the task. How to bring that number down is another topic, later in the series.
+OpenAI says it in [its agents guide](https://developers.openai.com/api/docs/guides/agents-api/observability): "Compare the cost of completing the same task at the quality and latency your application needs." A cache that hits often doesn't tell you how much it costs to finish the task. How to bring that number down is another topic, later in the series.
 
 ## The errors nobody sees
 
-Anthropic's library for Python (the SDK) retries on its own when the API fails because of something temporary. Anthropic explains it in its documentation: by default, the SDK retries a failed call up to twice (three attempts in total) when the error is about the connection, a timeout, a rate limit or the server, and it waits a little longer between one attempt and the next.
+Anthropic's library for Python (the SDK) retries on its own when the API fails because of something temporary. Anthropic explains it in [its documentation](https://platform.claude.com/docs/en/cli-sdks-libraries/sdks/python): by default, the SDK retries a failed call up to twice (three attempts in total) when the error is about the connection, a timeout, a rate limit or the server, and it waits a little longer between one attempt and the next.
 
 It helps, but it has a downside. In a test without connecting to the API, with simulated responses, the API first returned a 529 error (overloaded) and then a good response. The SDK retried on its own and your code received the good response, as if nothing had happened. The only sign was left in the trace: a field that says the call was sent twice. Without traces, the retry doesn't exist: the log shows a slower message and nothing else.
 
 That is why it helps to log two more things:
 
-- **The ID of each call.** The API gives one to each response, in the `request-id` header ("Every API response includes a unique `request-id` header"), and the SDK exposes it as `_request_id`. If something fails, it is what you give the provider's support team. When there is an error, it also comes in the error.
+- **The ID of each call.** The API gives one to each response, in [the `request-id` header](https://platform.claude.com/docs/en/api/errors) ("Every API response includes a unique `request-id` header"), and the SDK exposes it as `_request_id`. If something fails, it is what you give the provider's support team. When there is an error, it also comes in the error.
 - **How long errors take, separately.** A message that fails fast and one that fails after 30 seconds are not the same. The SRE book sums it up like this: "a slow error is even worse than a fast error!" If you mix them with the ones that go well, fast errors make the assistant look faster than it is.
 
 ## What it looks like in code
@@ -230,7 +230,7 @@ with tracer.start_as_current_span("customer_message"):
 
 Each call to the model shows up as a span inside the message's trace, with its request ID, how it ended, the tokens and how long it took, without touching the calls. The tools your code runs have to be opened as spans of their own, with another `start_as_current_span`. It works with every Claude model.
 
-One confusing detail: in the trace, the input tokens include the ones from the cache, and in the API response they don't. In one call from the test, the response said 400 input tokens (what comes after the cache marker, as seen when talking about caching) and the trace said 8,400. Anthropic makes it clear in the list of fields of its traces: `gen_ai.usage.input_tokens` is "The input tokens, cache reads and writes included." If you add the cache tokens to it, you count them twice.
+One confusing detail: in the trace, the input tokens include the ones from the cache, and in the API response they don't. In one call from the test, the response said 400 input tokens (what comes after the cache marker, as seen when talking about caching) and the trace said 8,400. Anthropic makes it clear in [the list of fields of its traces](https://platform.claude.com/docs/en/api/opentelemetry/spans): `gen_ai.usage.input_tokens` is "The input tokens, cache reads and writes included." If you add the cache tokens to it, you count them twice.
 
 ## What to look at every day
 
@@ -251,8 +251,8 @@ What is missing is quality: whether the assistant answers well. That doesn't com
 La Esquina's log has customer data: phone numbers, addresses, sometimes a child's allergy. What gets stored is a decision, and each provider does something different by default:
 
 - **Anthropic**, in its traces, stores only data about each step (times, tokens, status), without the text of the chat, unless you ask for the full content.
-- **OpenAI**, in its kit for building agents (the Agents SDK), traces by default and stores what goes in and out of each call: its documentation says that, by default, `trace_include_sensitive_data` is `True`.
-- **Google**, in Gemini's web console (AI Studio), stores API calls by default in new projects since October 26, 2026, only on the paid plan. It deletes them after 55 days, unless they are saved as a dataset.
+- **OpenAI**, in its kit for building agents (the Agents SDK), traces by default and stores what goes in and out of each call: [its documentation](https://openai.github.io/openai-agents-python/tracing/) says that, by default, `trace_include_sensitive_data` is `True`.
+- **Google**, in Gemini's web console (AI Studio), [stores API calls by default](https://ai.google.dev/gemini-api/docs/logs-datasets) in new projects since October 26, 2026, only on the paid plan. It deletes them after 55 days, unless they are saved as a dataset.
 
 A simple rule: don't use the customer's phone number as the chat ID, because that ID travels to every trace. How to mask personal data before storing it comes later in the series.
 
@@ -269,9 +269,9 @@ You don't need to build the dashboard from scratch. There are platforms that rec
 - **Arize Phoenix:** a tool from Arize, a monitoring company for artificial intelligence, to view traces and grade answers. It is free and you can install it on your server.
 - **Braintrust:** an observability and evals platform for agents.
 
-Almost all of them accept OpenTelemetry. Anthropic lists 19 partner platforms that receive its traces, these four among them, and notes that you can send them to "any platform that accepts the OpenTelemetry Protocol (OTLP)", the standard's way of sending the data. That matters, because in 2026 several of these companies changed owners. Helicone, another observability platform, was bought in March by Mintlify, a documentation company, and went into maintenance mode: Mintlify said it will work with every customer "to support a smooth migration to another platform". If your log uses the standard, switching tools means changing where the traces are sent, not redoing the log.
+Almost all of them accept OpenTelemetry. [Anthropic lists 19 partner platforms](https://platform.claude.com/docs/en/manage-claude/opentelemetry) that receive its traces, these four among them, and notes that you can send them to "any platform that accepts the OpenTelemetry Protocol (OTLP)", the standard's way of sending the data. That matters, because in 2026 several of these companies changed owners. Helicone, another observability platform, was bought in March by Mintlify, a documentation company, and went into maintenance mode: [Mintlify said](https://www.mintlify.com/blog/mintlify-acquires-helicone) it will work with every customer "to support a smooth migration to another platform". If your log uses the standard, switching tools means changing where the traces are sent, not redoing the log.
 
-One caveat: the standard isn't stable yet. OpenTelemetry's conventions for language models are still marked as "Development" in December 2026: the names of some fields can still change.
+One caveat: the standard isn't stable yet. [OpenTelemetry's conventions for language models](https://github.com/open-telemetry/semantic-conventions-genai) are still marked as "Development" in December 2026: the names of some fields can still change.
 
 ## The same in Claude, GPT and Gemini
 
@@ -287,7 +287,7 @@ Anthropic, OpenAI and Google speak OpenTelemetry: what you record with the stand
 
 ## From the log to the golden set
 
-Observability doesn't replace evals: it completes them. Anthropic, in its evals guide, lists the downsides of monitoring real customers: it is "Reactive; problems reach users before you know about them", and it "Lacks ground truth for grading", that is, there is no correct answer to compare against.
+Observability doesn't replace evals: it completes them. Anthropic, in [its evals guide](https://www.anthropic.com/research/demystifying-evals-for-ai-agents), lists the downsides of monitoring real customers: it is "Reactive; problems reach users before you know about them", and it "Lacks ground truth for grading", that is, there is no correct answer to compare against.
 
 Evals stop the known errors before they go out. Monitoring finds the ones nobody imagined. And they meet at one point: every failure that shows up with a real customer becomes a case in the golden set. If on Friday the stock query took 5 seconds and the assistant told the customer there was no Neapolitan, that message goes into the golden set, and the next change is tested against it too.
 

@@ -20,7 +20,7 @@ La palabra importante es "mensaje". Cuando un cliente escribe "Hay napolitana? M
 
 ## La traza: un mensaje, varios pasos
 
-El registro completo de un mensaje, con todos sus pasos, se llama **traza** (en inglés, trace). Cada paso dentro de la traza, sea una llamada al modelo o una herramienta, es un **paso** (en inglés, span). Anthropic lo define así en su documentación: "Una traza es el registro completo de una solicitud a lo largo de tu sistema. Un span es un paso de la traza, como una llamada al modelo o el uso de una herramienta."
+El registro completo de un mensaje, con todos sus pasos, se llama **traza** (en inglés, trace). Cada paso dentro de la traza, sea una llamada al modelo o una herramienta, es un **paso** (en inglés, span). Anthropic lo define así en [su documentación](https://platform.claude.com/docs/en/manage-claude/opentelemetry): "Una traza es el registro completo de una solicitud a lo largo de tu sistema. Un span es un paso de la traza, como una llamada al modelo o el uso de una herramienta."
 
 Así se ve la traza del mensaje que tardó:
 
@@ -56,7 +56,7 @@ Así se ve la traza del mensaje que tardó:
 
 El cliente esperó 9 segundos, y el modelo usó menos de 4. El resto fue el sistema de stock. Sin la traza, el registro diría "9 segundos" y la culpa iba al modelo. Con la traza, se ve que lo que hay que arreglar es la consulta al stock.
 
-Google lo explica bien en la documentación de su kit para armar agentes: las métricas dicen cuánto tardó algo, los registros dicen qué pasó, y las trazas "conectan esos eventos y muestran exactamente dónde se fue el tiempo".
+Google lo explica bien en [la documentación de su kit para armar agentes](https://adk.dev/observability/traces/): las métricas dicen cuánto tardó algo, los registros dicen qué pasó, y las trazas "conectan esos eventos y muestran exactamente dónde se fue el tiempo".
 
 ## Lo que tarda: el promedio engaña
 
@@ -75,7 +75,7 @@ Por eso se usan **percentiles**: el valor que deja abajo a cierto porcentaje de 
 - **El p95:** el 95% de los mensajes tarda menos que eso. Acá, 9,4 segundos. El 5% más lento tarda eso o más.
 - **El p99, o el máximo:** para ver al cliente de 41 segundos. Con 20 mensajes el p99 es el máximo; con miles, son cosas distintas.
 
-No es una idea nueva. Google la cuenta en su libro sobre cómo opera sus servicios (el libro de SRE, por ingeniería de confiabilidad, en inglés), en el capítulo sobre monitoreo: "Si tenés un servicio web con una latencia promedio de 100 ms y 1.000 solicitudes por segundo, el 1% de las solicitudes bien puede tardar 5 segundos."
+No es una idea nueva. Google la cuenta en su libro sobre cómo opera sus servicios (el libro de SRE, por ingeniería de confiabilidad, en inglés), en [el capítulo sobre monitoreo](https://sre.google/sre-book/monitoring-distributed-systems/): "Si tenés un servicio web con una latencia promedio de 100 ms y 1.000 solicitudes por segundo, el 1% de las solicitudes bien puede tardar 5 segundos."
 
 ### En un agente, lo raro se vuelve común
 
@@ -90,7 +90,7 @@ El mismo capítulo tiene otra frase que pega justo con los agentes: cuando una r
 
 La cuenta supone que cada llamada es lenta o no por su cuenta. En el ejemplo de este post, un pedido completo en La Esquina son tres mensajes del cliente y seis llamadas: con eso, uno de cada cuatro pedidos tiene al menos una llamada en el 5% más lento. Por eso lo que tarda se mide por mensaje del cliente, no por llamada.
 
-Un dato más, si el asistente responde de a pedazos a medida que el modelo escribe (en inglés, streaming): ahí importa también el **tiempo hasta la primera palabra**, lo que el cliente espera antes de ver algo. OpenAI explica por qué: los tokens que lee el modelo suman poca demora, y generar la respuesta tarda mucho más, "porque los tokens se generan de a uno". Lo que lee el modelo pesa poco; lo que escribe, mucho.
+Un dato más, si el asistente responde de a pedazos a medida que el modelo escribe (en inglés, streaming): ahí importa también el **tiempo hasta la primera palabra**, lo que el cliente espera antes de ver algo. [OpenAI explica por qué](https://developers.openai.com/api/docs/guides/production-best-practices): los tokens que lee el modelo suman poca demora, y generar la respuesta tarda mucho más, "porque los tokens se generan de a uno". Lo que lee el modelo pesa poco; lo que escribe, mucho.
 
 ## Lo que cuesta: por pedido, no por llamada
 
@@ -105,17 +105,17 @@ Con el costo pasa lo mismo que con el tiempo: depende de qué se cuente. Un día
 
 El día cuesta USD 3,01, unos USD 90 por mes. La misma cuenta da 0,006 o 0,05 dólares según qué se divida. Al dueño le importa la última: cuánto cuesta cada pedido, contando también las charlas que no compran. Es ocho veces más que una llamada.
 
-OpenAI lo dice en su guía de agentes: hay que comparar "el costo de completar la misma tarea con la calidad y la demora que tu aplicación necesita". Que la caché acierte mucho no dice cuánto cuesta terminar la tarea. Cómo bajar ese número es otro tema, más adelante en la serie.
+OpenAI lo dice en [su guía de agentes](https://developers.openai.com/api/docs/guides/agents-api/observability): hay que comparar "el costo de completar la misma tarea con la calidad y la demora que tu aplicación necesita". Que la caché acierte mucho no dice cuánto cuesta terminar la tarea. Cómo bajar ese número es otro tema, más adelante en la serie.
 
 ## Los errores que no se ven
 
-La librería de Anthropic para Python (el SDK) reintenta sola cuando la API falla por algo pasajero. Anthropic lo explica en su documentación: por defecto, el SDK reintenta una llamada que falló hasta dos veces (tres intentos en total) cuando el error es de conexión, de tiempo, por límite de uso o del servidor, y espera un poco más entre un intento y otro.
+La librería de Anthropic para Python (el SDK) reintenta sola cuando la API falla por algo pasajero. Anthropic lo explica en [su documentación](https://platform.claude.com/docs/en/cli-sdks-libraries/sdks/python): por defecto, el SDK reintenta una llamada que falló hasta dos veces (tres intentos en total) cuando el error es de conexión, de tiempo, por límite de uso o del servidor, y espera un poco más entre un intento y otro.
 
 Es una ayuda, pero tiene una contracara. En una prueba sin conectar con la API, con respuestas simuladas, la API devolvió primero un error 529 (sobrecarga) y después una respuesta buena. El SDK reintentó solo y tu código recibió la respuesta buena, como si nada hubiera pasado. El único rastro quedó en la traza: un campo que dice que la llamada se mandó dos veces. Sin trazas, el reintento no existe: el registro muestra un mensaje más lento y nada más.
 
 Por eso conviene registrar dos cosas más:
 
-- **El número de cada llamada.** La API le pone uno a cada respuesta, en el encabezado `request-id` ("cada respuesta de la API incluye un encabezado `request-id` único"), y el SDK lo da como `_request_id`. Si algo falla, es lo que se le pasa al soporte del proveedor. Cuando hay un error, también viene en el error.
+- **El número de cada llamada.** La API le pone uno a cada respuesta, en [el encabezado `request-id`](https://platform.claude.com/docs/en/api/errors) ("cada respuesta de la API incluye un encabezado `request-id` único"), y el SDK lo da como `_request_id`. Si algo falla, es lo que se le pasa al soporte del proveedor. Cuando hay un error, también viene en el error.
 - **Lo que tardan los errores, aparte.** Un mensaje que falla rápido y uno que falla después de 30 segundos no son lo mismo. El libro de SRE lo resume así: "un error lento es todavía peor que un error rápido". Si se mezclan con los que salen bien, los errores rápidos hacen parecer que el asistente anda más rápido de lo que anda.
 
 ## Cómo se ve en código
@@ -230,7 +230,7 @@ with tracer.start_as_current_span("mensaje_del_cliente"):
 
 Cada llamada al modelo aparece como un paso dentro de la traza del mensaje, con su número de llamada, cómo terminó, los tokens y lo que tardó, sin tocar las llamadas. Las herramientas que corre tu código hay que abrirlas como pasos propios, con otro `start_as_current_span`. Funciona con todos los modelos de Claude.
 
-Un detalle que confunde: en la traza, los tokens de entrada incluyen los de la caché, y en la respuesta de la API no. En una llamada de la prueba, la respuesta decía 400 tokens de entrada (lo que va después de la marca de caché, como se vio al hablar del caching) y la traza decía 8.400. Anthropic lo aclara en la lista de campos de sus trazas: `gen_ai.usage.input_tokens` son los tokens de entrada "con las lecturas y escrituras de la caché incluidas". Si se le suman los de la caché, se cuentan dos veces.
+Un detalle que confunde: en la traza, los tokens de entrada incluyen los de la caché, y en la respuesta de la API no. En una llamada de la prueba, la respuesta decía 400 tokens de entrada (lo que va después de la marca de caché, como se vio al hablar del caching) y la traza decía 8.400. Anthropic lo aclara en [la lista de campos de sus trazas](https://platform.claude.com/docs/en/api/opentelemetry/spans): `gen_ai.usage.input_tokens` son los tokens de entrada "con las lecturas y escrituras de la caché incluidas". Si se le suman los de la caché, se cuentan dos veces.
 
 ## Qué mirar todos los días
 
@@ -251,8 +251,8 @@ Falta la calidad: si el asistente responde bien. Eso no sale de los números. Se
 El registro de La Esquina tiene datos de clientes: teléfonos, direcciones, a veces la alergia de un chico. Qué se guarda es una decisión, y cada proveedor hace algo distinto por defecto:
 
 - **Anthropic**, en sus trazas, guarda solo datos de cada paso (tiempos, tokens, estado), sin el texto de la charla, salvo que se pida el contenido completo.
-- **OpenAI**, en su kit para armar agentes (el Agents SDK), traza por defecto y guarda lo que entra y lo que sale de cada llamada: su documentación dice que, por defecto, `trace_include_sensitive_data` (incluir datos sensibles en la traza) está en `True`.
-- **Google**, en la consola web de Gemini (AI Studio), guarda las llamadas a la API por defecto en los proyectos nuevos desde el 26 de octubre de 2026, solo en el plan pago. Los borra a los 55 días, salvo que se guarden como conjunto de datos.
+- **OpenAI**, en su kit para armar agentes (el Agents SDK), traza por defecto y guarda lo que entra y lo que sale de cada llamada: [su documentación](https://openai.github.io/openai-agents-python/tracing/) dice que, por defecto, `trace_include_sensitive_data` (incluir datos sensibles en la traza) está en `True`.
+- **Google**, en la consola web de Gemini (AI Studio), [guarda las llamadas a la API por defecto](https://ai.google.dev/gemini-api/docs/logs-datasets) en los proyectos nuevos desde el 26 de octubre de 2026, solo en el plan pago. Los borra a los 55 días, salvo que se guarden como conjunto de datos.
 
 Una regla simple: no usar el teléfono del cliente como número de la charla, porque ese número viaja a todas las trazas. Cómo tapar datos personales antes de guardarlos se ve más adelante en la serie.
 
@@ -269,9 +269,9 @@ No hace falta armar el tablero desde cero. Hay plataformas que reciben las traza
 - **Arize Phoenix:** herramienta de Arize, una empresa de monitoreo para inteligencia artificial, para ver trazas y calificar respuestas. Es gratis y se puede instalar en tu servidor.
 - **Braintrust:** plataforma de observabilidad y evals para agentes.
 
-Casi todas reciben OpenTelemetry. Anthropic lista 19 plataformas asociadas que reciben sus trazas, entre ellas estas cuatro, y aclara que sirve "cualquier plataforma que acepte el protocolo de OpenTelemetry (OTLP)", la forma de enviar los datos que define el estándar. Eso importa, porque en 2026 varias de estas empresas cambiaron de dueño. Helicone, otra plataforma de observabilidad, la compró Mintlify, una empresa de documentación, en marzo, y quedó en mantenimiento: Mintlify avisó que va a acompañar a cada cliente "en la mudanza a otra plataforma". Si el registro usa el estándar, cambiar de herramienta es cambiar a dónde se mandan las trazas, no rehacer el registro.
+Casi todas reciben OpenTelemetry. [Anthropic lista 19 plataformas asociadas](https://platform.claude.com/docs/en/manage-claude/opentelemetry) que reciben sus trazas, entre ellas estas cuatro, y aclara que sirve "cualquier plataforma que acepte el protocolo de OpenTelemetry (OTLP)", la forma de enviar los datos que define el estándar. Eso importa, porque en 2026 varias de estas empresas cambiaron de dueño. Helicone, otra plataforma de observabilidad, la compró Mintlify, una empresa de documentación, en marzo, y quedó en mantenimiento: [Mintlify avisó](https://www.mintlify.com/blog/mintlify-acquires-helicone) que va a acompañar a cada cliente "en la mudanza a otra plataforma". Si el registro usa el estándar, cambiar de herramienta es cambiar a dónde se mandan las trazas, no rehacer el registro.
 
-Una aclaración: el estándar todavía no es estable. Las convenciones de OpenTelemetry para modelos de lenguaje siguen marcadas como "Development" (en desarrollo) en diciembre de 2026: los nombres de algunos campos todavía pueden cambiar.
+Una aclaración: el estándar todavía no es estable. [Las convenciones de OpenTelemetry para modelos de lenguaje](https://github.com/open-telemetry/semantic-conventions-genai) siguen marcadas como "Development" (en desarrollo) en diciembre de 2026: los nombres de algunos campos todavía pueden cambiar.
 
 ## Lo mismo en Claude, GPT y Gemini
 
@@ -287,7 +287,7 @@ Anthropic, OpenAI y Google hablan OpenTelemetry: lo que se registra con el está
 
 ## Del registro al golden set
 
-La observabilidad no reemplaza a los evals: los completa. Anthropic, en su guía de evals, pone así las contras del monitoreo con clientes reales: es reactivo, "los problemas llegan a los usuarios antes de que te enteres", y "no hay una respuesta correcta contra la que calificar".
+La observabilidad no reemplaza a los evals: los completa. Anthropic, en [su guía de evals](https://www.anthropic.com/research/demystifying-evals-for-ai-agents), pone así las contras del monitoreo con clientes reales: es reactivo, "los problemas llegan a los usuarios antes de que te enteres", y "no hay una respuesta correcta contra la que calificar".
 
 Los evals frenan los errores conocidos antes de salir. El monitoreo encuentra los que nadie imaginó. Y se unen en un punto: cada falla que aparece con un cliente real se convierte en un caso del golden set. Si el viernes la consulta al stock tardó 5 segundos y el asistente le dijo al cliente que no había napolitana, ese mensaje entra al golden set, y el próximo cambio se prueba también con él.
 
