@@ -1,8 +1,8 @@
 ---
 title: "Observabilidad: qué le pasa a tu asistente con clientes reales"
-date: 2026-11-01
+date: 2026-12-22
 order: 18
-draft: true
+draft: false
 description: "Qué registrar de cada mensaje, qué es una traza, por qué lo que tarda se mira con percentiles y lo que cuesta por pedido y no por llamada, los errores que no se ven, y cómo lo resuelven Claude, GPT y Gemini con OpenTelemetry."
 ---
 
