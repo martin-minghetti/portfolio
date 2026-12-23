@@ -94,7 +94,7 @@ Un dato más, si el asistente responde de a pedazos a medida que el modelo escri
 
 ## Lo que cuesta: por pedido, no por llamada
 
-Con el costo pasa lo mismo que con el tiempo: depende de qué se cuente. Un día de ejemplo de La Esquina, con los números que se usaron al hablar del caching: 300 mensajes y 8.000 tokens fijos, ahora repartidos en 100 charlas. Para simplificar, la parte fija siempre se lee de la caché. El modelo es Claude Opus 5.5 (USD 4 por millón de tokens de entrada, USD 0,20 por millón leídos de la caché y USD 20 por millón de salida). De las 100 charlas, 60 terminan en pedido. Un pedido completo son seis llamadas, porque el historial crece en cada vuelta; una charla que no compra, tres.
+Con el costo pasa lo mismo que con el tiempo: depende de qué se cuente. Un día de ejemplo de La Esquina, con los números que se usaron al hablar del caching: 300 mensajes y 8.000 tokens fijos, ahora repartidos en 100 charlas. Para simplificar, la parte fija siempre se lee de la caché. El modelo es Claude Opus 5.6 (USD 4 por millón de tokens de entrada, USD 0,20 por millón leídos de la caché y USD 20 por millón de salida). De las 100 charlas, 60 terminan en pedido. Un pedido completo son seis llamadas, porque el historial crece en cada vuelta; una charla que no compra, tres.
 
 | Qué se mide | Costo |
 |---|---|
@@ -182,7 +182,7 @@ def percentil(valores, p):  # el valor que deja abajo al p% de los casos
     orden = sorted(valores)
     return orden[max(1, math.ceil(p / 100 * len(orden))) - 1]
 
-def usd(c):  # precios de Claude Opus 5.5 por millón de tokens
+def usd(c):  # precios de Claude Opus 5.6 por millón de tokens
     return (c["sin_cache"] * 4 + c["cache"] * 0.20 + c["escrito"] * 5 + c["salida"] * 20) / 1e6
 
 seg = [f["segundos"] for f in filas]
@@ -228,7 +228,7 @@ with tracer.start_as_current_span("mensaje_del_cliente"):
     ...  # el mismo loop de siempre: cada llamada al modelo queda adentro como un paso
 ```
 
-Cada llamada al modelo aparece como un paso dentro de la traza del mensaje, con su número de llamada, cómo terminó, los tokens y lo que tardó, sin tocar las llamadas. Las herramientas que corre tu código hay que abrirlas como pasos propios, con otro `start_as_current_span`. Anthropic lo tiene en beta: avisa que los nombres de los campos pueden cambiar y pide fijar la versión del SDK.
+Cada llamada al modelo aparece como un paso dentro de la traza del mensaje, con su número de llamada, cómo terminó, los tokens y lo que tardó, sin tocar las llamadas. Las herramientas que corre tu código hay que abrirlas como pasos propios, con otro `start_as_current_span`. Funciona con todos los modelos de Claude.
 
 Un detalle que confunde: en la traza, los tokens de entrada incluyen los de la caché, y en la respuesta de la API no. En una llamada de la prueba, la respuesta decía 400 tokens de entrada (lo que va después de la marca de caché, como se vio al hablar del caching) y la traza decía 8.400. Anthropic lo aclara en la lista de campos de sus trazas: `gen_ai.usage.input_tokens` son los tokens de entrada "con las lecturas y escrituras de la caché incluidas". Si se le suman los de la caché, se cuentan dos veces.
 
@@ -244,7 +244,7 @@ Con el registro armado, la lista para La Esquina es corta:
 - **Controles que saltan:** cada vez que un guardrail frena algo, y cada charla que pasa a una persona.
 - **El acierto de la caché**, como se vio al hablar del caching.
 
-Falta la calidad: si el asistente responde bien. Eso no sale de los números. Se toma una muestra de charlas del día y se califica con el juez del post anterior. Con los números de ejemplo (1.500 tokens de entrada y 200 de salida por respuesta), calificar las 300 respuestas del día con Claude Sonnet 5.5 (USD 2 por millón de tokens de entrada y USD 10 de salida), un modelo distinto del que atiende, como se recomendó para el juez, cuesta USD 1,50: la mitad de lo que cuesta atender a los clientes. Con Claude Haiku 5.5, el más chico de Anthropic, cuesta menos de 8 centavos de dólar, pero un juez nuevo hay que volver a compararlo con una persona. Lo razonable es una muestra con un modelo como Sonnet 5.5, o todo con uno chico ya calibrado. Y además, leer algunas charlas cada semana: ninguna métrica reemplaza eso.
+Falta la calidad: si el asistente responde bien. Eso no sale de los números. Se toma una muestra de charlas del día y se califica con el juez del post anterior. Con los números de ejemplo (1.500 tokens de entrada y 200 de salida por respuesta), calificar las 300 respuestas del día con Claude Sonnet 5.6 (USD 2 por millón de tokens de entrada y USD 10 de salida), un modelo distinto del que atiende, como se recomendó para el juez, cuesta USD 1,50: la mitad de lo que cuesta atender a los clientes. Con Claude Haiku 5.5, el más chico de Anthropic, cuesta menos de 8 centavos de dólar, pero un juez nuevo hay que volver a compararlo con una persona. Lo razonable es una muestra con un modelo como Sonnet 5.6, o todo con uno chico ya calibrado. Y además, leer algunas charlas cada semana: ninguna métrica reemplaza eso.
 
 ## Qué se guarda
 
@@ -269,9 +269,9 @@ No hace falta armar el tablero desde cero. Hay plataformas que reciben las traza
 - **Arize Phoenix:** herramienta de Arize, una empresa de monitoreo para inteligencia artificial, para ver trazas y calificar respuestas. Es gratis y se puede instalar en tu servidor.
 - **Braintrust:** plataforma de observabilidad y evals para agentes.
 
-Casi todas reciben OpenTelemetry. Anthropic lista 16 plataformas asociadas que reciben sus trazas, entre ellas estas cuatro, y aclara que sirve "cualquier plataforma de observabilidad que acepte OTLP", el formato del estándar. Eso importa, porque en 2026 varias de estas empresas cambiaron de dueño. Helicone, otra plataforma de observabilidad, la compró Mintlify, una empresa de documentación, en marzo, y quedó en mantenimiento: Mintlify avisó que va a acompañar a cada cliente "en la mudanza a otra plataforma". Si el registro usa el estándar, cambiar de herramienta es cambiar a dónde se mandan las trazas, no rehacer el registro.
+Casi todas reciben OpenTelemetry. Anthropic lista 19 plataformas asociadas que reciben sus trazas, entre ellas estas cuatro, y aclara que sirve "cualquier plataforma que acepte el protocolo de OpenTelemetry (OTLP)", la forma de enviar los datos que define el estándar. Eso importa, porque en 2026 varias de estas empresas cambiaron de dueño. Helicone, otra plataforma de observabilidad, la compró Mintlify, una empresa de documentación, en marzo, y quedó en mantenimiento: Mintlify avisó que va a acompañar a cada cliente "en la mudanza a otra plataforma". Si el registro usa el estándar, cambiar de herramienta es cambiar a dónde se mandan las trazas, no rehacer el registro.
 
-Una aclaración: el estándar todavía no es estable. Las convenciones de OpenTelemetry para modelos de lenguaje siguen marcadas como "Development" (en desarrollo) en noviembre de 2026, y por eso Anthropic pide fijar la versión.
+Una aclaración: el estándar todavía no es estable. Las convenciones de OpenTelemetry para modelos de lenguaje siguen marcadas como "Development" (en desarrollo) en diciembre de 2026: los nombres de algunos campos todavía pueden cambiar.
 
 ## Lo mismo en Claude, GPT y Gemini
 
@@ -280,7 +280,7 @@ Así se ve en Claude (de Anthropic), GPT (los modelos de OpenAI que usa ChatGPT)
 | | Claude | GPT | Gemini |
 |---|---|---|---|
 | Panel del proveedor | Consola: uso y costo, con gráficos de límites y del acierto de la caché | Registros del panel de OpenAI; las trazas de agentes, en su propia sección | Registros en AI Studio, solo en el plan pago; se borran a los 55 días por defecto |
-| Trazas con OpenTelemetry | El SDK y la API las mandan a tu plataforma (en beta) | El Agents SDK traza por defecto al panel de OpenAI, y se pueden mandar a otras | El kit de agentes de Google sigue el estándar; en Google Cloud se prende con una variable al desplegar |
+| Trazas con OpenTelemetry | El SDK y la API las mandan a tu plataforma | El Agents SDK traza por defecto al panel de OpenAI, y se pueden mandar a otras | El kit de agentes de Google sigue el estándar; en Google Cloud se prende con una variable al desplegar |
 | Qué guarda por defecto | Solo datos de cada paso, sin el texto | El Agents SDK guarda lo que entra y lo que sale | Los proyectos nuevos guardan las llamadas desde el 26-10-2026; en Google Cloud, sin el texto salvo que se pida |
 
 Anthropic, OpenAI y Google hablan OpenTelemetry: lo que se registra con el estándar se puede mirar en cualquier plataforma.
